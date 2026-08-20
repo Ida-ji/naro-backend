@@ -65,11 +65,11 @@ func main() {
 	e.POST("/signup", h.SignUpHandler)
 	e.POST("/login", h.LoginHandler)
 
-	withAuth := e.Group("") 
-	withAuth.Use(handler.UserAuthMiddleware) 
-	withAuth.GET("/me", handler.GetMeHandler) 
-	withAuth.GET("/cities/:cityName", h.GetCityInfoHandler) 
-	withAuth.POST("/cities", h.PostCityHandler) 
+	withAuth := e.Group("")
+	withAuth.Use(handler.UserAuthMiddleware)
+	withAuth.GET("/me", handler.GetMeHandler)
+	withAuth.GET("/cities/:cityName", h.GetCityInfoHandler)
+	withAuth.POST("/cities", h.PostCityHandler)
 
 	err = e.Start(":8080")
 	if err != nil {

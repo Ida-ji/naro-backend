@@ -37,6 +37,10 @@ type User struct {
 	HashedPass string `json:"-"  db:"HashedPass"`
 }
 
+type Me struct {
+	Username string `json:"username,omitempty"  db:"username"`
+}
+
 func (h *Handler) SignUpHandler(c echo.Context) error {
 	// リクエストを受け取り、reqに格納する
 	req := LoginRequestBody{}
@@ -127,6 +131,27 @@ func (h *Handler) LoginHandler(c echo.Context) error {
 	return c.NoContent(http.StatusOK)
 }
 
+func UserAuthMiddleware(next echo.HandlerFunc) echo.HandlerFunc {
+	return func(c echo.Context) error {
+		sess, err := session.Get("sessions", c)
+		if err != nil {
+			log.Println(err)
+			return c.String(http.StatusInternalServerError, "something wrong in getting session")
+		}
+		if sess.Values["userName"] == nil {
+			return c.String(http.StatusUnauthorized, "please login")
+		}
+		c.Set("userName", sess.Values["userName"].(string))
+		return next(c)
+	}
+}
+
+func GetMeHandler(c echo.Context) error {
+	return c.JSON(http.StatusOK, Me{
+		Username: c.Get("userName").(string),
+	})
+}
+
 func (h *Handler) GetCityInfoHandler(c echo.Context) error {
 	cityName := c.Param("cityName")
 
@@ -165,28 +190,3 @@ func (h *Handler) PostCityHandler(c echo.Context) error {
 
 	return c.JSON(http.StatusCreated, city)
 }
-
-func UserAuthMiddleware(next echo.HandlerFunc) echo.HandlerFunc { 
-	return func(c echo.Context) error { 
-		sess, err := session.Get("sessions", c) 
-		if err != nil { 
-			log.Println(err) 
-			return c.String(http.StatusInternalServerError, "something wrong in getting session") 
-		} 
-		if sess.Values["userName"] == nil { 
-			return c.String(http.StatusUnauthorized, "please login") 
-		} 
-		c.Set("userName", sess.Values["userName"].(string)) 
-		return next(c) 
-	} 
-} 
-
-type Me struct { 
-	Username string `json:"username,omitempty"  db:"username"`
-} 
-
-func GetMeHandler(c echo.Context) error { 
-	return c.JSON(http.StatusOK, Me{ 
-		Username: c.Get("userName").(string), 
-	}) 
-} 
