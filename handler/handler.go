@@ -23,8 +23,13 @@ type City struct {
 	ID          int            `json:"id,omitempty"  db:"ID"`
 	Name        sql.NullString `json:"name,omitempty"  db:"Name"`
 	CountryCode sql.NullString `json:"countryCode,omitempty"  db:"CountryCode"`
-	District    sql.NullString `json:"district,omitempty"  db:"District"`
+	District    string `json:"district,omitempty"  db:"District"`
 	Population  sql.NullInt64  `json:"population,omitempty"  db:"Population"`
+}
+
+type Country struct {
+	Code string `json:"code" db:"Code"`
+	Name string `json:"name" db:"Name"`
 }
 
 type LoginRequestBody struct {
@@ -190,3 +195,50 @@ func (h *Handler) PostCityHandler(c echo.Context) error {
 
 	return c.JSON(http.StatusCreated, city)
 }
+
+func (h *Handler) GetCountriesHandler(c echo.Context) error {
+	var countries []Country
+	err := h.db.Select(&countries, "SELECT Code, Name FROM country")
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return c.NoContent(http.StatusNotFound)
+		}
+		log.Printf("failed to get countries data: %s\n", err)
+		return c.NoContent(http.StatusInternalServerError)
+	}
+
+	return c.JSON(http.StatusOK, countries)
+}
+
+func (h *Handler) GetCountryCitiesHandler(c echo.Context) error {
+	countryCode := c.Param("countryCode")
+
+	var cities []City
+	// 指定された CountryCode の都市一覧を取得する
+	err := h.db.Select(&cities, "SELECT * FROM city WHERE CountryCode=?", countryCode)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return c.NoContent(http.StatusNotFound)
+		}
+		log.Printf("failed to get country cities data: %s\n", err)
+		return c.NoContent(http.StatusInternalServerError)
+	}
+
+	return c.JSON(http.StatusOK, cities)
+}
+
+func sumPopulationByCountryCode(cities []City) map[string]int64 {
+	result := make(map[string]int64)
+	for _, city := range cities {
+		if city.CountryCode.Valid {
+			// まだmapに存在しなかった場合、初期化する
+			if _, ok := result[city.CountryCode.String]; !ok {
+				result[city.CountryCode.String] = 0
+			}
+			result[city.CountryCode.String] += city.Population.Int64
+		}
+	}
+	return result
+}
+
+
